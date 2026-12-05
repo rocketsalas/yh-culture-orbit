@@ -453,7 +453,13 @@ function viaServer(n,onText){
     if(r.status===404||r.status===405)return viaKey(n,onText);
     if(!r.ok||!r.body)return r.text().then(function(t){throw {code:"server",message:(t||"").slice(0,300)||("error "+r.status)}});
     var reader=r.body.getReader(),dec=new TextDecoder(),text="";
-    function pump(){return reader.read().then(function(x){if(x.done)return {text:text};text+=dec.decode(x.value,{stream:true});onText({text:text});return pump()})}
+    var MARK="[[ORBIT_ERROR]]";
+    function pump(){return reader.read().then(function(x){
+      if(!x.done)text+=dec.decode(x.value,{stream:true});
+      var at=text.indexOf(MARK);
+      if(at>=0){reader.cancel().catch(function(){});throw {code:"server",message:text.slice(at+MARK.length).trim().slice(0,300),text:text.slice(0,at)}}
+      if(x.done)return {text:text};
+      onText({text:text});return pump()})}
     return pump();
   },function(){return viaKey(n,onText)});
 }
@@ -463,7 +469,7 @@ function viaKey(n,onText){
   if(!key)throw {code:"needkey"};
   return fetch("https://api.anthropic.com/v1/messages",{method:"POST",
     headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-    body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:6000,stream:true,messages:[{role:"user",content:buildPrompt(n)}]})})
+    body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:16000,thinking:{type:"between_tools"},stream:true,messages:[{role:"user",content:buildPrompt(n)}]})})
   .then(function(r){
     if(!r.ok||!r.body)return r.text().then(function(t){var m=t;try{m=JSON.parse(t).error.message}catch(e){}
       throw {code:r.status===401?"badkey":"server",message:"Anthropic API said: "+String(m||r.status).slice(0,300)}});

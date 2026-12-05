@@ -55,7 +55,10 @@ export default async (req) => {
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
       model: Netlify.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5",
-      max_tokens: 6000,
+      max_tokens: 16000,
+      // Sonnet 5.5 thinks silently by default, which looked like a frozen scan.
+      // between_tools turns that off so insights start streaming right away.
+      thinking: { type: "between_tools" },
       stream: true,
       messages: [{ role: "user", content: buildPrompt(brief) }],
     }),
@@ -77,21 +80,27 @@ export default async (req) => {
   }
 
   // Turn Anthropic's event stream into plain text as it arrives.
+  // Problems that happen mid-stream are passed on after an ORBIT_ERROR marker,
+  // so the page can show them instead of waiting forever.
   const dec = new TextDecoder(), enc = new TextEncoder();
   let buf = "";
+  const fail = (ctl, msg) => { console.log("Stream problem:", msg); ctl.enqueue(enc.encode("\n[[ORBIT_ERROR]] " + msg + "\n")); };
+  const handle = (line, ctl) => {
+    if (!line.startsWith("data:")) return;
+    let ev;
+    try { ev = JSON.parse(line.slice(5)); } catch (e) { return; }
+    if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") ctl.enqueue(enc.encode(ev.delta.text));
+    else if (ev.type === "error") fail(ctl, "Anthropic API said: " + ((ev.error && ev.error.message) || "stream error"));
+    else if (ev.type === "message_delta" && ev.delta && ev.delta.stop_reason === "refusal") fail(ctl, "Claude declined this brief. Try rewording it.");
+  };
   const toText = new TransformStream({
     transform(chunk, ctl) {
       buf += dec.decode(chunk, { stream: true });
       const lines = buf.split("\n");
       buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        try {
-          const ev = JSON.parse(line.slice(5));
-          if (ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta") ctl.enqueue(enc.encode(ev.delta.text));
-        } catch (e) { /* ignore keep-alives and partial lines */ }
-      }
+      for (const line of lines) handle(line, ctl);
     },
+    flush(ctl) { if (buf) handle(buf, ctl); },
   });
   return new Response(upstream.body.pipeThrough(toText), {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
