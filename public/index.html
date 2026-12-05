@@ -149,12 +149,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:9px;height:9px;border-radius:50%;background:var(--c)}
 #status{color:var(--white)}
-.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap;order:-1}
+/* buttons sit on the left; the right edge stays clear for a host badge such as Powered by Netlify */
+.bar{justify-content:flex-start;padding-right:230px}
 body:not(.orbit) .acts{display:none}
 
 @media (max-width:600px){
   #panel{top:auto;left:12px;right:12px;width:auto;max-height:72%}
   .strip{padding:10px 16px}.strip img{height:26px}.brand{--t:14px}
+  .bar{padding-right:16px;padding-bottom:64px}
 }
 @media (prefers-reduced-motion:reduce){#flash p.hit{animation:none}.orb{animation:none}body.busy #core .glow{animation:none}}
 </style>
