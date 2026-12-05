@@ -135,6 +135,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #panel h3{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:0 0 4px}
 #panel section p{margin:0}
 #panel .big{font-size:17px;line-height:1.35}
+#panel .sechead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+#panel .sechead h3{margin:0}
+#panel .cp{flex:none;background:none;border:1px solid var(--line);color:var(--dim);border-radius:99px;padding:2px 9px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+#panel .cp:hover{color:var(--mint);border-color:var(--mint)}
+#panel .cp.ok{color:var(--void);background:var(--mint);border-color:var(--mint)}
+#panel .chain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+#panel .chain li:last-child{color:var(--mint)}
+#panel .idea{margin:6px 0 0;font-weight:700}
+#panel .msg p{font-family:var(--display);text-transform:uppercase;font-size:18px;line-height:1.1;color:var(--mint)}
 .proof{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--void);display:flex;flex-direction:column;gap:6px}
 .proof .pub{font-weight:700}
 .proof .head{font-style:italic}
@@ -314,6 +323,8 @@ function addInsight(o){
   var p={title:String(o.title||"Untitled").slice(0,60),subculture:String(o.subculture||""),platform:plat,ring:PLATFORMS.indexOf(plat),
     signal:String(o.signal||""),truth:String(o.truth||""),insight:String(o.insight||""),angle:String(o.angle||""),heat:heat,
     pos:(Array.isArray(o.positionings)?o.positionings:[o.positioning]).filter(Boolean).map(String).slice(0,3),
+    chain:(o.butterfly&&Array.isArray(o.butterfly.chain)?o.butterfly.chain:[]).filter(Boolean).map(String).slice(0,4),
+    idea:String((o.butterfly&&o.butterfly.idea)||""),exaggeration:String(o.exaggeration||""),message:String(o.message||""),
     source:{publication:String(src.publication||""),headline:String(src.headline||""),year:String(src.year||""),exact:src.exact===true},
     kept:false,off:null,target:0};
   var b=document.createElement("button");b.type="button";b.className="planet";
@@ -369,7 +380,24 @@ function frame(now){
 
 /* ---------- panel ---------- */
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function sec(title,text,big){var s=el("section");s.appendChild(el("h3",null,title));s.appendChild(el("p",big?"big":null,text));return s}
+function copyText(text,btn,label){
+  function done(){btn.textContent="Copied";btn.classList.add("ok");setTimeout(function(){btn.textContent=label;btn.classList.remove("ok")},1400)}
+  function old(){var ta=el("textarea");ta.value=text;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){}ta.remove()}
+  try{navigator.clipboard.writeText(text).then(done,old)}catch(e){old()}
+}
+function head(title,text){var h=el("div","sechead");h.appendChild(el("h3",null,title));
+  var b=el("button","cp","Copy");b.type="button";b.title="Copy "+title;b.addEventListener("click",function(){copyText(text,b,"Copy")});h.appendChild(b);return h}
+function sec(title,text,big){var s=el("section");s.appendChild(head(title,text));s.appendChild(el("p",big?"big":null,text));return s}
+function cardText(p){var s=p.source,L=[];
+  L.push(p.title.toUpperCase()+" ["+PNAME[p.platform]+(p.subculture?" / "+p.subculture:"")+"]");
+  if(p.truth)L.push("Human truth: "+p.truth);if(p.insight)L.push("Insight: "+p.insight);
+  if(p.signal)L.push("Where it lives: "+p.signal);if(p.angle)L.push("Way in: "+p.angle);
+  if(p.chain.length||p.idea)L.push("Butterfly effect: "+p.chain.join(" > ")+(p.idea?"\nIdea: "+p.idea:""));
+  if(p.exaggeration)L.push("Visual exaggeration: "+p.exaggeration);
+  if(p.message)L.push("Simple message: "+p.message);
+  if(p.pos.length)L.push("Positionings: "+p.pos.join(" / "));
+  var src=[s.publication,s.headline,s.year].filter(Boolean).join(", ");if(src)L.push("Source to verify: "+src);
+  return L.join("\n")}
 function openPanel(p){
   if(selected)selected.el.classList.remove("sel");selected=p;p.el.classList.add("sel");
   panel.textContent="";panel.style.setProperty("--c",PCOL[p.platform]);
@@ -381,7 +409,13 @@ function openPanel(p){
   if(p.insight)panel.appendChild(sec("The insight",p.insight));
   if(p.signal)panel.appendChild(sec("Where it lives",p.signal));
   if(p.angle)panel.appendChild(sec("Way in for "+(brief?brief.product:"the product"),p.angle));
-  if(p.pos.length){var ps=el("section");ps.appendChild(el("h3",null,"Potential positionings"));var ul=el("ul");
+  if(p.chain.length||p.idea){var bs=el("section","dna");
+    bs.appendChild(head("Butterfly effect",p.chain.join(" > ")+(p.idea?"\n"+p.idea:"")));
+    if(p.chain.length){var ol=el("ol","chain");p.chain.forEach(function(x){ol.appendChild(el("li",null,x))});bs.appendChild(ol)}
+    if(p.idea)bs.appendChild(el("p","idea",p.idea));panel.appendChild(bs)}
+  if(p.exaggeration){var xs=sec("Visual exaggeration",p.exaggeration);xs.className="dna";panel.appendChild(xs)}
+  if(p.message){var ms=sec("Simple message",p.message);ms.className="dna msg";panel.appendChild(ms)}
+  if(p.pos.length){var ps=el("section");ps.appendChild(head("Potential positionings",p.pos.join("\n")));var ul=el("ul");
     p.pos.forEach(function(x){ul.appendChild(el("li",null,x))});ps.appendChild(ul);panel.appendChild(ps)}
   flash(p);
   var pr=el("div","proof");pr.appendChild(el("h3",null,"Press proof"));
@@ -400,7 +434,8 @@ function openPanel(p){
   var keep=el("button","go",p.kept?"Kept":"Keep this");keep.type="button";
   keep.addEventListener("click",function(){p.kept=!p.kept;p.el.classList.toggle("kept",p.kept);keep.textContent=p.kept?"Kept":"Keep this";updateCounts()});
   var close=el("button","ghost","Close");close.type="button";close.addEventListener("click",closePanel);
-  row.appendChild(keep);row.appendChild(close);panel.appendChild(row);
+  var all=el("button","ghost","Copy all");all.type="button";all.addEventListener("click",function(){copyText(cardText(p),all,"Copy all")});
+  row.appendChild(keep);row.appendChild(all);row.appendChild(close);panel.appendChild(row);
   panel.classList.add("open");panel.scrollTop=0;
 }
 function closePanel(){var was=selected;setTimeout(function(){if(was&&flashFor===was&&!selected)flash(null)},0);if(selected&&selected.el)selected.el.classList.remove("sel");selected=null;panel.classList.remove("open");panel.textContent=""}
@@ -409,21 +444,30 @@ function closePanel(){var was=selected;setTimeout(function(){if(was&&flashFor===
 function buildPrompt(n){
   var seen=insights.map(function(p){return p.title+(p.subculture?" ("+p.subculture+")":"")});
   return [
-"You are the cultural strategist at Young Hero, an independent creative agency. A creative team is in a fast brainstorm and needs sub-culture insights grounded in human truths.",
+"You are the cultural strategist at Young Hero, an independent creative agency. A creative team is in a fast brainstorm and needs sub-culture insights grounded in human truths, developed the Young Hero way.",
 "",
 "PRODUCT: "+brief.product,
 "WHAT MAKES IT DIFFERENT: "+(brief.features||"not given"),
 "BRIEF NOTES (audience, behavior, tension, territory): "+(brief.dig||"not given, range widely"),
 "",
+"Every insight runs through Young Hero's Design Thinking DNA, four steps in order:",
+"1/ Find the cultural insight: the human truth and the sub-culture tension (truth, insight).",
+"2/ Identify the butterfly effect: do not land the idea on the product benefit or on the insight itself. Follow what it sets in motion to its aftermath, and build the idea around the aftermath. Example, Young Hero for Flashfood: with Flashfood people shop for less, so you can invite more friends to the party, so you run out of chairs. The idea: The Great Chair Shortage.",
+"3/ Exaggerate the visual: one concrete, stylized image that pushes the idea past realism so it stops the scroll. Describe what is in the frame, not a mood. Examples from Young Hero: for Gotham FC, a chopped cheese sitting on top of the ball Jaedyn Shaw was balancing in a campaign still; for Hero, strategically \"with 0 carbs comes 100% confidence\", people of all ages and sizes in super stylized fashion accessories.",
+"4/ Sum it up with a simple message: one line under 10 words a person would repeat, like \"With 0 carbs comes 100% confidence\".",
+"",
 "Return exactly "+n+" insights as a JSON array and nothing else. No markdown fence, no commentary. Spread them evenly across instagram, tiktok and reddit culture. Each item:",
-'{"title":"2 to 4 word name for the insight","subculture":"the specific community","platform":"instagram|tiktok|reddit","signal":"where and how it shows up: a real hashtag, subreddit, format or ritual","truth":"the human truth, one sentence","insight":"the tension a creative can write from, one or two sentences","angle":"one line on how this product could credibly play here","positionings":["positioning one","positioning two"],"heat":1-5,"source":{"publication":"","headline":"","year":"","exact":true|false}}',
+'{"title":"2 to 4 word name for the insight","subculture":"the specific community","platform":"instagram|tiktok|reddit","signal":"where and how it shows up: a real hashtag, subreddit, format or ritual","truth":"the human truth, one sentence","insight":"the tension a creative can write from, one or two sentences","angle":"one line on how this product could credibly play here","positionings":["positioning one","positioning two"],"butterfly":{"chain":["the product benefit in this sub-culture","so what happens next","so the unexpected aftermath"],"idea":"Idea Name: one line on the idea built on that aftermath"},"exaggeration":"the exaggerated visual, one or two sentences","message":"the simple message","heat":1-5,"source":{"publication":"","headline":"","year":"","exact":true|false}}',
 "",
 "Rules:",
 "- A sub-culture is a community with its own language, rituals and status codes. A demographic is not a sub-culture.",
 "- The human truth must be universal and true without the product in the room. No marketing language.",
 "- The insight is the gap between that truth and how this sub-culture actually behaves. Make it surprising and specific. No generic Gen Z platitudes.",
 "- signal: only name hashtags, subreddits, formats or creators' behaviors you are confident exist.",
-"- positionings: exactly two potential strategic positionings for the product that grow out of this insight. Each is one punchy line under 12 words that a strategist could put on a slide, and the two take different routes.",
+"- positionings: exactly two potential strategic positionings for the product that grow out of this insight and its butterfly effect. Each is one punchy line under 12 words that a strategist could put on a slide, and the two take different routes.",
+"- butterfly.chain: exactly three short steps, each starting from the one before (\"so...\"). The third step must be a surprising, concrete consequence, not a restated benefit. butterfly.idea names the idea after that aftermath, the way The Great Chair Shortage does.",
+"- exaggeration: specific props, people, scale and styling in the frame, tied to the butterfly idea. Bold and a little absurd, never a generic lifestyle shot.",
+"- message: plain words, no jargon, under 10 words.",
 "- heat: 5 means culturally loud right now, 1 means an early, small signal.",
 "- source: a real published article that documents this sub-culture or behavior, from press such as The New York Times, The Atlantic, The Guardian, The Cut, Vox, Wired, WSJ, Dazed, i-D, Highsnobiety, Business of Fashion, Vogue Business, The Face, GQ, Polygon, or a well-known newsletter or blog. Cite only pieces you are confident were published. Set exact to true only when you are confident of the headline wording; otherwise describe the piece as closely as you can and set exact to false. Never invent a source. Use a range of publications, none more than twice.",
 seen.length?"- Do not repeat or lightly rework these, already found: "+seen.join("; ")+". Go to different communities and different truths.":"- Cover a wide range of communities."
@@ -536,8 +580,7 @@ $("cancelEdit").addEventListener("click",function(){document.body.classList.remo
 $("moreBtn").addEventListener("click",run);
 $("copyBtn").addEventListener("click",function(){
   var kept=insights.filter(function(p){return p.kept});if(!kept.length)return;
-  var text="CULTURE ORBIT: "+brief.product+"\n\n"+kept.map(function(p,i){var s=p.source;
-    return (i+1)+". "+p.title.toUpperCase()+" ["+PNAME[p.platform]+(p.subculture?" / "+p.subculture:"")+"]\nHuman truth: "+p.truth+"\nInsight: "+p.insight+"\nWhere it lives: "+p.signal+"\nWay in: "+p.angle+(p.pos.length?"\nPositionings: "+p.pos.join(" / "):"")+"\nSource to verify: "+[s.publication,s.headline,s.year].filter(Boolean).join(", ")}).join("\n\n");
+  var text="CULTURE ORBIT: "+brief.product+"\n\n"+kept.map(function(p,i){return (i+1)+". "+cardText(p)}).join("\n\n");
   var btn=$("copyBtn");
   function fallback(){closePanel();panel.appendChild(el("h3",null,"Select all and copy"));var ta=el("textarea");ta.id="copyOut";ta.value=text;ta.readOnly=true;panel.appendChild(ta);
     var c=el("button","ghost","Close");c.type="button";c.addEventListener("click",closePanel);panel.appendChild(c);panel.classList.add("open");ta.focus();ta.select()}
