@@ -60,3 +60,14 @@ The engine was checked against a simulated API response, not against a live Netl
 ## Press sources
 
 Sources are recalled by Claude, not looked up live. Each insight links to a search for the article so it can be confirmed before it goes in a deck.
+
+## Culture Leaderboard (`/leaderboard.html`)
+
+A separate page ranking top content and creators on TikTok, Instagram and Reddit, plus a Trends Top 10. It ships with a researched snapshot inside the page and asks `netlify/edge-functions/leaderboard.js` (`/api/leaderboard`) for live data, swapping in any platform it returns.
+
+| Name | Needed | What it does |
+|---|---|---|
+| `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | For live Reddit | A Reddit API app from reddit.com/prefs/apps. |
+| `REDDIT_USER_AGENT` | No | Reddit asks for a descriptive user agent. |
+
+TikTok and Instagram stay on the snapshot until a data provider is added (TikTok Research API access, or a scraper service token).
