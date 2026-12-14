@@ -63,11 +63,15 @@ Sources are recalled by Claude, not looked up live. Each insight links to a sear
 
 ## Culture Leaderboard (`/leaderboard.html`)
 
-A separate page ranking top content and creators on TikTok, Instagram and Reddit, plus a Trends Top 10. It ships with a researched snapshot inside the page and asks `netlify/edge-functions/leaderboard.js` (`/api/leaderboard`) for live data, swapping in any platform it returns.
+A separate page ranking top content and creators on TikTok, Instagram and Reddit, plus a Trends Top 10. It ships with a researched snapshot inside the page.
+
+**Refresh now** (POST `/api/leaderboard`) asks Claude, with web search, to research the current board and rebuild it in one to three minutes. It uses `ANTHROPIC_API_KEY` and the `ORBIT_PASSCODE` (if set), so each refresh spends a little API credit. The newest refresh is saved in that browser. Optional `LEADERBOARD_MODEL` (default `claude-opus-5-5`).
+
+GET `/api/leaderboard` swaps in live Reddit data when the Reddit keys below are set.
 
 | Name | Needed | What it does |
 |---|---|---|
 | `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` | For live Reddit | A Reddit API app from reddit.com/prefs/apps. |
 | `REDDIT_USER_AGENT` | No | Reddit asks for a descriptive user agent. |
 
-TikTok and Instagram stay on the snapshot until a data provider is added (TikTok Research API access, or a scraper service token).
+

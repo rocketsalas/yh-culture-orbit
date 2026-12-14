@@ -45,6 +45,18 @@ h1 em{font-style:normal;color:var(--mint);display:block}
 .fresh .live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
 .fresh .snap{color:var(--rd)}
 .fresh .snap::before{animation:none}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:12px;max-width:340px}
+.rbtn{min-height:44px;padding:0 22px;border:0;border-radius:99px;background:var(--mint);color:#04130d;font:500 15px var(--body);cursor:pointer;display:inline-flex;align-items:center;gap:10px;box-shadow:0 0 24px rgba(77,255,184,.25)}
+.rbtn:hover{background:#7dffcb}
+.rbtn[disabled]{cursor:progress;opacity:.85}
+.rbtn[disabled]::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid #04130d;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rmsg{margin:0;font-size:14px;color:var(--dim);text-align:right;min-height:0}
+.rmsg.err{color:#ff8a7a}
+#passForm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+#passForm[hidden]{display:none}
+#passForm label{font-size:14px;color:var(--dim);width:100%;text-align:right}
+#passForm input{min-height:44px;font-size:16px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--white);width:180px}
 .lede{color:var(--dim);max-width:68ch;margin:18px 0 0;font-size:16px}
 
 .leagues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding-top:12px}
@@ -106,10 +118,10 @@ footer{padding:22px max(5vw,16px) 40px;color:var(--dim);font:12px var(--mono);te
 .league{animation:rise .6s cubic-bezier(.2,1,.3,1) both}
 .league:nth-child(2){animation-delay:.08s}.league:nth-child(3){animation-delay:.16s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
-@media(prefers-reduced-motion:reduce){.league{animation:none}}
+@media(prefers-reduced-motion:reduce){.league{animation:none}.rbtn[disabled]::before{animation:none}}
 
 @media(max-width:1080px){.leagues{grid-template-columns:minmax(0,1fr)}.tr{grid-template-columns:56px minmax(0,1fr) 150px}.tr .read{grid-column:2/-1;grid-row:2}.tr .stage{grid-column:3;grid-row:1}.tr .met{grid-column:2/-1}.tr.h{display:none}.big{font-size:36px}}
-@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.fresh{text-align:left}.tr{grid-template-columns:44px minmax(0,1fr)}.tr .stage{grid-column:2;grid-row:auto}.big{font-size:30px}.strip{padding:10px 16px}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.fresh,.rmsg,#passForm label{text-align:left}.side{align-items:flex-start;max-width:none}#passForm{justify-content:flex-start}.tr{grid-template-columns:44px minmax(0,1fr)}.tr .stage{grid-column:2;grid-row:auto}.big{font-size:30px}.strip{padding:10px 16px}}
 </style>
 </head>
 <body>
@@ -121,7 +133,12 @@ footer{padding:22px max(5vw,16px) 40px;color:var(--dim);font:12px var(--mono);te
       <h1>Culture <em>Leaderboard</em></h1>
       <p class="lede">What is winning attention right now on TikTok, Instagram and Reddit: the top content, the creators climbing fastest, and the ten trends worth a brief. Every number links to where it came from.</p>
     </div>
-    <p class="fresh" id="fresh"></p>
+    <div class="side">
+      <p class="fresh" id="fresh"></p>
+      <button type="button" id="refresh" class="rbtn">Refresh now</button>
+      <form id="passForm" hidden><label for="pass">Team passcode</label><input id="pass" type="password" autocomplete="current-password"><button type="submit" class="rbtn">Go</button></form>
+      <p class="rmsg" id="rmsg" role="status" aria-live="polite"></p>
+    </div>
   </section>
 
   <section class="band" style="padding-top:0"><div class="leagues" id="leagues"></div></section>
@@ -140,7 +157,7 @@ footer{padding:22px max(5vw,16px) 40px;color:var(--dim);font:12px var(--mono);te
     <ul id="srcs"></ul>
     <details>
       <summary>How this page gets its data</summary>
-      <p>This version is a researched snapshot built into the page. On the Netlify site the page first asks <code>/api/leaderboard</code> for live data and swaps in any platform it returns, falling back to the snapshot. Reddit goes live once <code>REDDIT_CLIENT_ID</code> and <code>REDDIT_CLIENT_SECRET</code> are set. TikTok and Instagram need a data provider key (TikTok Research API access, or a scraper service such as Apify via <code>APIFY_TOKEN</code>); until then they show the snapshot and say so.</p>
+      <p><b>Refresh now</b> asks Claude to research this week's top content, creators and trends on the web (TikTok and Instagram trend trackers, creator growth charts, and news of what went viral on Reddit) and rebuilds the whole board in one to three minutes. It uses the site's Anthropic key, so each refresh costs a little API credit. The newest refresh is kept in your browser, so the board stays current when you come back. Without a refresh you see the researched snapshot built into the page. The page also asks <code>/api/leaderboard</code> for live data and swaps in any platform it returns, falling back to the snapshot. Reddit goes live once <code>REDDIT_CLIENT_ID</code> and <code>REDDIT_CLIENT_SECRET</code> are set. TikTok and Instagram need a data provider key (TikTok Research API access, or a scraper service such as Apify via <code>APIFY_TOKEN</code>); until then they show the snapshot and say so.</p>
       <p>Creator rankings use like growth over the last 30 days against each account's 12-month average, so smaller accounts with a sudden spike can outrank big ones. Reddit has no creator chart, so its column ranks communities instead.</p>
     </details>
   </section>
@@ -242,12 +259,35 @@ const live = {};
 const row = (x, i) => `<li><span class="rk">${i + 2}</span><span class="t"><a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.t)}</a><span class="s">${esc(x.s)}</span></span><span class="n">${esc(x.n)}<i>${esc(x.i)}</i></span></li>`;
 const crow = (x, i) => `<li><span class="rk">${i + 1}</span><span class="t"><a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.t)}</a><span class="s">${esc(x.s)}</span></span><span class="n">${esc(x.n)}<i>${esc(x.i)}</i></span></li>`;
 
+const KEY = "yhLeaderboard";
+const COL = {tiktok:"var(--tt)", instagram:"var(--ig)", reddit:"var(--rd)"};
+const STAGES = ["rising","peaking","fading","seasonal"];
+const arr = v => Array.isArray(v) ? v : [];
+const obj = v => v && typeof v === "object" ? v : {};
+
+// Make any data set (snapshot, refresh or saved) safe to render.
+function clean(d) {
+  if (!d || !Array.isArray(d.platforms) || !Array.isArray(d.trends)) return null;
+  const plats = ["tiktok","instagram","reddit"].map(id => d.platforms.find(p => p && p.id === id)).filter(Boolean);
+  if (plats.length !== 3 || d.trends.length < 10) return null;
+  return {
+    updated: String(d.updated || ""), label: String(d.label || ""), refreshedAt: d.refreshedAt || "",
+    platforms: plats.map(p => ({ ...p, c: COL[p.id], champ: obj(p.champ), content: arr(p.content).slice(0, 4).map(obj), creators: arr(p.creators).slice(0, 5).map(obj) })),
+    trends: d.trends.slice(0, 10).map(obj).map(x => ({ ...x, p: arr(x.p).filter(k => PC[k]), st: STAGES.includes(String(x.st).toLowerCase()) ? String(x.st).toLowerCase() : "rising" })),
+    sources: arr(d.sources).filter(Array.isArray),
+  };
+}
+const when = iso => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleString(undefined, { weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit" }); };
+
+let current = clean(SNAP);
+try { const saved = clean(JSON.parse(localStorage.getItem(KEY) || "null")); if (saved && saved.refreshedAt) current = saved; } catch (e) {}
+
 function render(d) {
   const lv = Object.keys(live);
-  document.getElementById("fresh").innerHTML = lv.length
-    ? `<span class="live">Live: ${lv.map(k => esc(live[k])).join(", ")}</span><br>Rest from the snapshot of <b>${esc(d.updated)}</b>`
-    : `<span class="live snap">${esc(d.label)}</span><br>Researched from the sources below. Trend counts are this week's; creator growth is 30 days.`;
-
+  const base = d.refreshedAt
+    ? `<span class="live">Refreshed ${esc(when(d.refreshedAt))}</span><br>Researched on the web from the sources below.`
+    : `<span class="live snap">${esc(d.label)}</span><br>Researched from the sources below. Press Refresh now for this week's board.`;
+  document.getElementById("fresh").innerHTML = base + (lv.length ? `<br>Live: ${lv.map(k => esc(live[k])).join(", ")}` : "");
   document.getElementById("leagues").innerHTML = d.platforms.map(p => `
     <article class="league" style="--c:${p.c}" id="${esc(p.id)}">
       <div class="lhead"><span class="dot"></span><h2>${esc(p.name)}</h2><small>${live[p.id] ? "live" : esc(p.window)}</small></div>
@@ -276,30 +316,84 @@ function render(d) {
   document.getElementById("srcs").innerHTML = d.sources.map(s => `<li><a href="${url(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>, ${esc(s[2])}</li>`).join("");
 }
 
-render(SNAP);
+const withLive = d => {
+  const out = JSON.parse(JSON.stringify(d));
+  for (const p of out.platforms) if (liveData[p.id]) Object.assign(p, liveData[p.id]);
+  return out;
+};
+const liveData = {};
+const show = () => render(withLive(current));
+show();
 
 // On the Netlify site, link home to the orbit page and ask the edge function for live platforms.
-if (/netlify\.app$|younghero/.test(location.hostname)) document.getElementById("home").href = "/";
+const onSite = /netlify\.app$|younghero/.test(location.hostname);
+if (onSite) document.getElementById("home").href = "/";
 const ctl = new AbortController();
 setTimeout(() => ctl.abort(), 8000);
 fetch("/api/leaderboard", { signal: ctl.signal })
   .then(r => r.ok ? r.json() : null)
   .then(j => {
     if (!j || !j.platforms) return;
-    const d = JSON.parse(JSON.stringify(SNAP));
-    for (const p of d.platforms) {
-      const L = j.platforms[p.id];
+    for (const id of ["tiktok","instagram","reddit"]) {
+      const L = j.platforms[id];
       if (!L || !Array.isArray(L.content) || !L.content.length) continue;
-      if (L.champ) p.champ = L.champ;
-      p.content = L.content.slice(0, 4);
-      if (Array.isArray(L.creators) && L.creators.length) p.creators = L.creators.slice(0, 5);
-      if (L.credit) p.credit = L.credit;
-      live[p.id] = p.name + (L.asOf ? " " + L.asOf : "");
+      liveData[id] = { content: L.content.slice(0, 4), ...(L.champ ? { champ: L.champ } : {}), ...(Array.isArray(L.creators) && L.creators.length ? { creators: L.creators.slice(0, 5) } : {}), ...(L.credit ? { credit: L.credit } : {}) };
+      live[id] = ({tiktok:"TikTok",instagram:"Instagram",reddit:"Reddit"})[id] + (L.asOf ? " " + L.asOf : "");
     }
-    if (Array.isArray(j.trends) && j.trends.length >= 10) d.trends = j.trends.slice(0, 10);
-    if (Object.keys(live).length) render(d);
+    if (Object.keys(live).length) show();
   })
   .catch(() => {});
+
+/* ---------- Refresh now ---------- */
+const btn = document.getElementById("refresh"), msg = document.getElementById("rmsg");
+const passForm = document.getElementById("passForm"), passIn = document.getElementById("pass");
+const say = (t, err) => { msg.textContent = t || ""; msg.classList.toggle("err", !!err); };
+let busy = false;
+
+async function refresh() {
+  if (busy) return;
+  if (!onSite && location.protocol !== "http:") { say("Refresh runs on the live site, yh-culture-orbit.netlify.app/leaderboard.html. This copy shows the researched snapshot.", true); return; }
+  busy = true; btn.disabled = true; passForm.hidden = true; say("");
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const s = Math.round((Date.now() - t0) / 1000);
+    btn.textContent = `Researching ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }, 1000);
+  btn.textContent = "Researching 0:00";
+  say("Searching TikTok, Instagram and Reddit for this week's top content. This takes one to three minutes; keep this tab open.");
+  let pass = ""; try { pass = localStorage.getItem("orbitPass") || ""; } catch (e) {}
+  try {
+    const r = await fetch("/api/leaderboard", { method: "POST", headers: { "x-orbit-pass": pass } });
+    if (r.status === 401) {
+      passForm.hidden = false; passIn.focus();
+      throw new Error("Enter the team passcode (the same one Culture Orbit uses), then press Go.");
+    }
+    if (!r.ok || !r.body) throw new Error((await r.text().catch(() => "")) || "The refresh engine returned error " + r.status + ".");
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); }
+    buf += dec.decode();
+    const e = buf.indexOf("[[ERROR]]"), k = buf.indexOf("[[DATA]]");
+    if (e >= 0) throw new Error(buf.slice(e + 9).trim());
+    if (k < 0) throw new Error("The connection closed before the research finished. Try again.");
+    const d = clean(JSON.parse(buf.slice(k + 8).trim()));
+    if (!d) throw new Error("The research came back incomplete. Try again.");
+    current = d;
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (x) {}
+    show();
+    say("Updated. Every entry links to where it came from.");
+  } catch (err) {
+    say((err && err.message) || "Refresh failed. Try again.", true);
+  } finally {
+    clearInterval(tick); busy = false; btn.disabled = false; btn.textContent = "Refresh now";
+  }
+}
+btn.addEventListener("click", refresh);
+passForm.addEventListener("submit", e => {
+  e.preventDefault();
+  try { localStorage.setItem("orbitPass", passIn.value.trim()); } catch (x) {}
+  refresh();
+});
 }
 </script>
 </body>
