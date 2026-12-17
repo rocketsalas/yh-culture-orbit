@@ -81,3 +81,9 @@ GET `/api/leaderboard` swaps in live Reddit data when the Reddit keys below are 
 | `REDDIT_USER_AGENT` | No | Reddit asks for a descriptive user agent. |
 
 
+
+## Creator Finder (`/creators.html`)
+
+Type a niche, such as "flower arrangement creators based in New York", and get a grid of up to 12 creators: name, handle with a link to the profile, main platform, an approximate follower count with where and when it was read, location, a specialty summary and a Young Hero angle. Filter by platform and sort by fit or follower count.
+
+POST `/api/creators` with `{"q": "..."}` asks Claude, with web search, to find them. It streams a dot every few seconds, then `[[DATA]]json` or `[[ERROR]]message`, like the leaderboard refresh. It uses `ANTHROPIC_API_KEY` and the `ORBIT_PASSCODE` (if set), so each search spends a little API credit. The last 12 searches are kept in that browser and reopen for free. `creators.html?q=...` fills in the search box without running it. Optional `CREATORS_MODEL` (default `claude-opus-5-5`).
