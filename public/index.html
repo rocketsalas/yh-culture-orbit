@@ -235,6 +235,7 @@ body:not(.orbit) .acts{display:none}
   <div class="acts">
     <button class="ghost" id="editBtn" type="button">Edit brief</button>
     <button class="ghost" id="copyBtn" type="button">Copy kept (0)</button>
+    <button class="ghost" id="shareBtn" type="button" title="Copy a link that opens this exact orbit for your team">Share orbit</button>
     <button class="go" id="moreBtn" type="button">More insights</button>
   </div>
 </footer>
@@ -329,12 +330,13 @@ function addInsight(o){
     chain:(o.butterfly&&Array.isArray(o.butterfly.chain)?o.butterfly.chain:[]).filter(Boolean).map(String).slice(0,4),
     idea:String((o.butterfly&&o.butterfly.idea)||""),exaggeration:String(o.exaggeration||""),message:String(o.message||""),
     source:{publication:String(src.publication||""),headline:String(src.headline||""),year:String(src.year||""),exact:src.exact===true},
-    kept:false,off:null,target:0};
+    kept:o.kept===true,off:null,target:0};
   var b=document.createElement("button");b.type="button";b.className="planet";
   b.style.setProperty("--d",(14+heat*4.5)+"px");b.style.setProperty("--c",PCOL[plat]);
   b.setAttribute("aria-label",p.title+", "+PNAME[plat]+" insight");
   var orb=document.createElement("span");orb.className="orb";
   var l=document.createElement("span");l.className="lbl";l.textContent=p.title;
+  if(p.kept)b.classList.add("kept");
   b.appendChild(orb);b.appendChild(l);
   b.addEventListener("click",function(){openPanel(p)});
   b.addEventListener("pointerenter",function(){hovering=true;flash(p)});
@@ -361,6 +363,7 @@ function updateCounts(){
     :insights.length?insights.length+" insights in orbit, "+kept+" kept. Click a planet to open it":"Bigger planet, hotter insight";
   $("moreBtn").disabled=busy||insights.length>=MAX;$("moreBtn").textContent=busy?"Scanning":"More insights";
   $("goBtn").disabled=busy;
+  $("shareBtn").disabled=busy||!insights.length||!!(window.claude&&window.claude.use);
 }
 var last=performance.now();
 function frame(now){
@@ -566,6 +569,54 @@ function run(){
   }).then(function(){busy=false;document.body.classList.remove("busy");updateCounts()});
 }
 
+/* ---------- share links ---------- */
+/* Share saves this exact orbit on the site and copies a link (?o=id). Opening the link redraws
+   the same brief and insights without asking Claude again, and needs no passcode. */
+function toShare(p){return {title:p.title,subculture:p.subculture,platform:p.platform,signal:p.signal,truth:p.truth,insight:p.insight,
+  angle:p.angle,positionings:p.pos,butterfly:{chain:p.chain,idea:p.idea},exaggeration:p.exaggeration,message:p.message,heat:p.heat,
+  kept:p.kept,source:p.source}}
+function shareLink(id){return location.origin+location.pathname+"?o="+id}
+function showLink(url){closePanel();panel.appendChild(el("h3",null,"Share this link"));
+  var ta=el("textarea");ta.id="copyOut";ta.value=url;ta.readOnly=true;panel.appendChild(ta);
+  panel.appendChild(el("p",null,"Anyone with the link sees this exact orbit. Opening it does not run a new search."));
+  var c=el("button","ghost","Close");c.type="button";c.addEventListener("click",closePanel);panel.appendChild(c);
+  panel.classList.add("open");ta.focus();ta.select()}
+var sharing=false;
+function share(){
+  if(sharing||busy||!insights.length||!brief)return;
+  var btn=$("shareBtn"),pass="";try{pass=localStorage.getItem("orbitPass")||""}catch(e){}
+  sharing=true;btn.disabled=true;btn.textContent="Saving";
+  fetch("/api/share",{method:"POST",headers:{"content-type":"application/json","x-orbit-pass":pass},
+    body:JSON.stringify({brief:brief,insights:insights.map(toShare)})})
+  .then(function(r){return r.json().catch(function(){return {}}).then(function(d){
+    if(r.status===401)throw new Error("Enter the team passcode first (Edit brief, then Team passcode).");
+    if(!r.ok||!d.id)throw new Error(d.error||("Sharing failed, error "+r.status));
+    return d.id})})
+  .then(function(id){
+    var url=shareLink(id);try{history.replaceState(null,"","?o="+id)}catch(e){}
+    function done(){btn.textContent="Link copied";btn.classList.add("ok");setTimeout(function(){btn.textContent="Share orbit";btn.classList.remove("ok")},2000)}
+    try{navigator.clipboard.writeText(url).then(done,function(){btn.textContent="Share orbit";showLink(url)})}catch(e){btn.textContent="Share orbit";showLink(url)}
+  })
+  .catch(function(e){btn.textContent="Share orbit";$("status").textContent=e.message||"Sharing failed. Try again."})
+  .then(function(){sharing=false;updateCounts()});
+}
+$("shareBtn").addEventListener("click",share);
+function openShared(id){
+  if(!/^[A-Za-z0-9]{10}$/.test(id))return;
+  busy=true;document.body.classList.add("busy","orbit");$("coreName").textContent="Opening";$("coreCount").textContent="shared orbit";
+  fetch("/api/share?id="+id).then(function(r){return r.json().catch(function(){return {}}).then(function(d){
+    if(!r.ok||!d.brief)throw new Error(d.error||"This shared orbit could not be opened.");return d})})
+  .then(function(d){
+    busy=false;document.body.classList.remove("busy");
+    brief={product:d.brief.product,features:d.brief.features||"",dig:d.brief.dig||""};
+    $("f-product").value=brief.product;$("f-features").value=brief.features;$("f-dig").value=brief.dig;
+    clearInsights();$("coreName").textContent=brief.product;fitName();
+    (d.insights||[]).forEach(addInsight);updateCounts();
+    $("status").textContent="Shared orbit: "+insights.length+" insights for "+brief.product+". Click a planet to open it";
+  })
+  .catch(function(e){busy=false;document.body.classList.remove("busy","orbit");$("coreName").textContent="";updateCounts();say(e.message)});
+}
+
 /* ---------- controls ---------- */
 $("brief").addEventListener("submit",function(e){
   e.preventDefault();if(busy)return;
@@ -573,6 +624,7 @@ $("brief").addEventListener("submit",function(e){
   if($("f-key").value.trim()){try{localStorage.setItem("orbitKey",$("f-key").value.trim())}catch(x){}}
   if($("f-pass").value){try{localStorage.setItem("orbitPass",$("f-pass").value)}catch(x){}}
   brief={product:product,features:$("f-features").value.trim(),dig:$("f-dig").value.trim()};
+  if(location.search){try{history.replaceState(null,"",location.pathname)}catch(x){}}
   clearInsights();run();
 });
 Array.prototype.forEach.call(document.querySelectorAll(".chip"),function(c){c.addEventListener("click",function(){
@@ -594,6 +646,8 @@ window.addEventListener("resize",layout);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitName);
 if(window.ResizeObserver)new ResizeObserver(layout).observe(stage);
 layout();updateCounts();requestAnimationFrame(frame);
+var sharedId=null;try{sharedId=new URLSearchParams(location.search).get("o")}catch(e){}
+if(sharedId&&!(window.claude&&window.claude.use))openShared(sharedId);
 })();
 </script>
 </body>

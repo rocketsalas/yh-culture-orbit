@@ -61,6 +61,12 @@ The engine was checked against a simulated API response, not against a live Netl
 
 Sources are recalled by Claude, not looked up live. Each insight links to a search for the article so it can be confirmed before it goes in a deck.
 
+## Share an orbit with the team
+
+**Share orbit** (bottom bar) saves the current brief and every insight in orbit, kept ones included, and copies a link like `https://yh-culture-orbit.netlify.app/?o=AbC123xyz9`. Whoever opens it sees the same three inputs and the same planets. Opening a link does not run a new search, needs no passcode and spends no API credit. Creating a link needs the team passcode (if `ORBIT_PASSCODE` is set). Each press makes a new link, a snapshot of that moment.
+
+Orbits are stored in the site's Netlify Blobs store `orbit-shares` by `netlify/edge-functions/share.js` (`/api/share`). Blobs is built into Netlify and needs no setup; `package.json` pulls in `@netlify/blobs` for it.
+
 ## Culture Leaderboard (`/leaderboard.html`)
 
 A separate page ranking top content and creators on TikTok, Instagram and Reddit, plus a Trends Top 10. It ships with a researched snapshot inside the page.
